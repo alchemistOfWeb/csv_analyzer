@@ -1,4 +1,7 @@
-**/pycache/
+__pycache__/
+*.py[cod]
+*$py.class
 .vscode/
 .env
 poetry.lock
+tmp/
