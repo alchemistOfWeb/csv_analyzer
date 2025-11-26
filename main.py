@@ -30,22 +30,16 @@ class AggregateReport(BaseReport):
         self.agg_func = agg_func
 
     def generate(self, records: Iterable[dict]) -> list[tuple]:
-        tmp_stats:dict[str,dict] = dict()
+        values_by_key: dict[str, list[float]] = defaultdict(list)
 
         for row in records:
-            stat = tmp_stats.get(
-                row[self.group_by_field], {"sum": 0, "count": 0})
-            
-            stat["sum"] += float(row[self.value_field])
-            stat["count"] += 1
-            tmp_stats[row[self.group_by_field]] = stat
+            values_by_key[row[self.group_by_field]].append(float(row[self.value_field]))
+
+        result_dict: dict[str, float] = dict()
+        for kye, values in values_by_key.items():
+            result_dict[kye] = round(self.agg_func(values), 2)
         
-        result_dict = dict()
-        for position, stats in tmp_stats.items():
-            average_performance = round(stats["sum"] / stats["count"], 2)
-            result_dict[position] = average_performance
-        
-        return sorted(result_dict.items(), key=itemgetter(0))
+        return sorted(result_dict.items(), key=itemgetter(1), reverse=True)
         
 
 
