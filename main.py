@@ -1,8 +1,11 @@
 import argparse
 import csv
 import os
+from abc import abstractmethod, ABC
 
 
+DEFAULT_REPORT_GROUP_BY = "position"
+DEFAULT_REPORT_AVERAGE_ON = "performance"
 
 
 def read_csv(file_path):
@@ -20,12 +23,15 @@ def parse_args():
     parser.add_argument(
         "--report", type=str, 
         help="The file path to save the report", 
-        default="performance")
+        default=DEFAULT_REPORT_AVERAGE_ON + "_report.csv")
     args = parser.parse_args()
     return args.files, args.report
 
 
-def make_report(files, report):
+def make_report(files, 
+                report, 
+                group_by=DEFAULT_REPORT_GROUP_BY, 
+                average_on=DEFAULT_REPORT_AVERAGE_ON):
     print(f"Generating report for files: {files}")
     print(f"Report will be saved to: {report}")
 
@@ -40,25 +46,25 @@ def make_report(files, report):
         
         first_row = next(reader, None)
         
-        if not(first_row and {"performance", "position"}.issubset(first_row)):
-            print(f"Skipping file {file}: 'performance' or 'position' columns not found.")
+        if not(first_row and {average_on, group_by}.issubset(first_row)):
+            print(f"Skipping file {file}: '{average_on}' or '{group_by}' columns not found.")
             continue
 
-        performance_index = first_row.index("performance")
-        position_index = first_row.index("position")
+        average_on_index = first_row.index(average_on)
+        group_by_index = first_row.index(group_by)
 
         for row in reader:
             stat = tmp_stats.get(
-                row[position_index], {"sum": 0, "count": 0})
+                row[group_by_index], {"sum": 0, "count": 0})
             
-            stat["sum"] += float(row[performance_index])
+            stat["sum"] += float(row[average_on_index])
             stat["count"] += 1
-            tmp_stats[row[position_index]] = stat
+            tmp_stats[row[group_by_index]] = stat
 
     # generate report file:
     with open(report, mode='w', newline='') as f:
         writer = csv.writer(f)
-        writer.writerow(["position", "average_performance"])
+        writer.writerow([group_by, "average_performance"])
         for position, stats in tmp_stats.items():
             average_performance = round(stats["sum"] / stats["count"], 2)
             writer.writerow([position, average_performance])
