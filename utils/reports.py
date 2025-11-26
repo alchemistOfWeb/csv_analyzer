@@ -3,7 +3,7 @@ from typing import Iterable
 from collections import defaultdict
 from operator import itemgetter
 from statistics import mean
-from constants import DEFAULT_REPORT_GROUP_BY, DEFAULT_REPORT_AVERAGE_ON
+from .constants import DEFAULT_REPORT_GROUP_BY, DEFAULT_REPORT_AVERAGE_ON
 
 
 class BaseReport(ABC):

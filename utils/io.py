@@ -2,7 +2,7 @@ import argparse
 import csv
 import os
 
-from constants import DEFAULT_REPORT_AVERAGE_ON
+from .constants import DEFAULT_REPORT_AVERAGE_ON
 
 
 def read_csv(file_path):
