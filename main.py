@@ -29,8 +29,23 @@ class AggregateReport(BaseReport):
         self.value_field = value_field
         self.agg_func = agg_func
 
-    def generate(self, records: Iterable[dict]) -> tuple[list[str], list[list]]:
-        ...
+    def generate(self, records: Iterable[dict]) -> list[tuple]:
+        tmp_stats:dict[str,dict] = dict()
+
+        for row in records:
+            stat = tmp_stats.get(
+                row[self.group_by_field], {"sum": 0, "count": 0})
+            
+            stat["sum"] += float(row[self.value_field])
+            stat["count"] += 1
+            tmp_stats[row[self.group_by_field]] = stat
+        
+        result_dict = dict()
+        for position, stats in tmp_stats.items():
+            average_performance = round(stats["sum"] / stats["count"], 2)
+            result_dict[position] = average_performance
+        
+        return sorted(result_dict.items(), key=itemgetter(0))
         
 
 
@@ -41,6 +56,15 @@ def read_csv(file_path):
         reader = csv.DictReader(f)
         for row in reader:
             yield row
+
+def read_csv_files(file_paths):
+    for file_path in file_paths:
+        try:
+            yield from read_csv(file_path)
+        except FileNotFoundError as e:
+            print(e)
+            continue
+        
     
 
 def parse_args():
@@ -61,30 +85,8 @@ def make_report(files,
     print(f"Generating report for files: {files}")
     print(f"Report will be saved to: {report}")
 
-    tmp_stats:dict[str,dict] = dict()
-
-    for file in files:
-        try:
-            reader = read_csv(file)
-        except FileNotFoundError as e:
-            print(e)
-            continue
-
-        for row in reader:
-            stat = tmp_stats.get(
-                row[group_by], {"sum": 0, "count": 0})
-            
-            stat["sum"] += float(row[average_on])
-            stat["count"] += 1
-            tmp_stats[row[group_by]] = stat
-    
-    result_dict = dict()
-    for position, stats in tmp_stats.items():
-        average_performance = round(stats["sum"] / stats["count"], 2)
-        result_dict[position] = average_performance
-    
-
-    result = sorted(result_dict.items(), key=itemgetter(0))
+    agg_report = AggregateReport(group_by_field=group_by, value_field=average_on)
+    result = agg_report.generate(read_csv_files(files))
 
     # generate report file:
     with open(report, mode='w', newline='') as f:
