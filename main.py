@@ -2,17 +2,43 @@ import argparse
 import csv
 import os
 from abc import abstractmethod, ABC
-
+from typing import Iterable
+from statistics import mean
+from collections import defaultdict
+from operator import itemgetter
 
 DEFAULT_REPORT_GROUP_BY = "position"
 DEFAULT_REPORT_AVERAGE_ON = "performance"
+
+
+class BaseReport(ABC):
+    @abstractmethod
+    def generate(self, records: Iterable[dict]) -> tuple[list[str], list[list]]:
+        """takes records, returns (headers, rows)."""
+        pass
+
+
+class AggregateReport(BaseReport):
+    def __init__(
+        self,
+        group_by_field: str = DEFAULT_REPORT_GROUP_BY,
+        value_field: str = DEFAULT_REPORT_AVERAGE_ON,
+        agg_func=mean
+    ):
+        self.group_by_field = group_by_field
+        self.value_field = value_field
+        self.agg_func = agg_func
+
+    def generate(self, records: Iterable[dict]) -> tuple[list[str], list[list]]:
+        ...
+        
 
 
 def read_csv(file_path):
     if not os.path.exists(file_path):
         raise FileNotFoundError(f"File {file_path} does not exist.")
     with open(file_path, mode='r', newline='') as f:
-        reader = csv.reader(f)
+        reader = csv.DictReader(f)
         for row in reader:
             yield row
     
@@ -43,34 +69,30 @@ def make_report(files,
         except FileNotFoundError as e:
             print(e)
             continue
-        
-        first_row = next(reader, None)
-        
-        if not(first_row and {average_on, group_by}.issubset(first_row)):
-            print(f"Skipping file {file}: '{average_on}' or '{group_by}' columns not found.")
-            continue
-
-        average_on_index = first_row.index(average_on)
-        group_by_index = first_row.index(group_by)
 
         for row in reader:
             stat = tmp_stats.get(
-                row[group_by_index], {"sum": 0, "count": 0})
+                row[group_by], {"sum": 0, "count": 0})
             
-            stat["sum"] += float(row[average_on_index])
+            stat["sum"] += float(row[average_on])
             stat["count"] += 1
-            tmp_stats[row[group_by_index]] = stat
+            tmp_stats[row[group_by]] = stat
+    
+    result_dict = dict()
+    for position, stats in tmp_stats.items():
+        average_performance = round(stats["sum"] / stats["count"], 2)
+        result_dict[position] = average_performance
+    
+
+    result = sorted(result_dict.items(), key=itemgetter(0))
 
     # generate report file:
     with open(report, mode='w', newline='') as f:
-        writer = csv.writer(f)
-        writer.writerow([group_by, "average_performance"])
-        for position, stats in tmp_stats.items():
-            average_performance = round(stats["sum"] / stats["count"], 2)
-            writer.writerow([position, average_performance])
+        writer = csv.DictWriter(f, fieldnames=[group_by, f"average_{average_on}"])
+        avg_fieldname = f"average_{average_on}"
+        for position, value in result:
+            writer.writerow({group_by: position, avg_fieldname: value})
             
-
-
 
 if __name__ == "__main__":
     make_report(*parse_args())
