@@ -1,0 +1,2 @@
+DEFAULT_REPORT_GROUP_BY = "position"
+DEFAULT_REPORT_AVERAGE_ON = "performance"
